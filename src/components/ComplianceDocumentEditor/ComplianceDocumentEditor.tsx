@@ -20,6 +20,9 @@ export default function ComplianceDocumentEditor() {
   const [comments, setComments] = useState<CommentsByBlock>({});
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [aiAssistBlockId, setAIAssistBlockId] = useState<string | null>(null);
+  const [updateHistory, setUpdateHistory] = useState<
+    { blockId: string; from: any; to: any; time: Date }[]
+  >([]);
 
   // Use dynamic row height hook from react-window
   const dynamicRowHeight = useDynamicRowHeight({
@@ -45,6 +48,8 @@ export default function ComplianceDocumentEditor() {
     return flatten(document.rootChildren, document.blocks);
   }, [document]);
 
+  console.log(document, selectedBlockId);
+
   // Calculate comment counts
   const commentCounts = useMemo(() => {
     const counts: CommentCounts = {};
@@ -58,6 +63,18 @@ export default function ComplianceDocumentEditor() {
     setDocument((prev) => {
       const block = prev.blocks[blockId];
       if (block.type === "heading" || block.type === "paragraph") {
+        setUpdateHistory((prev) => [
+          ...prev,
+          {
+            blockId,
+            from: block,
+            to: {
+              ...block,
+              content: newContent,
+            },
+            time: new Date(),
+          },
+        ]);
         return {
           ...prev,
           blocks: {
@@ -72,6 +89,20 @@ export default function ComplianceDocumentEditor() {
       return prev;
     });
   }, []);
+
+  const handleUndo = () => {
+    const lastBlock = updateHistory[updateHistory.length - 1];
+
+    setDocument((prev) => ({
+      ...prev,
+      blocks: {
+        ...prev.blocks,
+        [lastBlock.blockId]: lastBlock.from as any,
+      },
+    }));
+
+    setUpdateHistory(updateHistory.slice(0, updateHistory.length - 1));
+  };
 
   const handleAddComment = useCallback((blockId: string, text: string) => {
     const newComment: Comment = {
@@ -133,6 +164,12 @@ export default function ComplianceDocumentEditor() {
               className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 text-sm"
             >
               Generate New Document
+            </button>
+            <button
+              onClick={handleUndo}
+              className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 text-sm"
+            >
+              Undo{" "}
             </button>
             <div className="text-sm text-gray-600">
               {flatBlocks.length.toLocaleString()} blocks
